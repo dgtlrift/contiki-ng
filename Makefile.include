@@ -21,6 +21,8 @@ MAKEFLAGS += --no-builtin-rules
 ### locations.
 include $(CONTIKI)/Makefile.dir-variables
 
+$(warning CONTIKI_NG_RELOC_PLATFORM_DIR=$(CONTIKI_NG_RELOC_PLATFORM_DIR))
+
 # Enable Werror by default. To disable from command line, use make WERROR=0.
 # Setting this option is also important for tests on Cooja motes to check for warnings.
 WERROR ?= 1
@@ -675,8 +677,11 @@ boards:
 ifdef BOARD
 	@echo "$(BOARDS) (current: $(BOARD))"
 else
-	@echo "Platform has no boards"
+	@echo "Platform $(TARGET) has no boards"
 endif
+
+targets_boards:
+	 $(foreach target, $(notdir $(if $(CONTIKI_NG_RELOC_PLATFORM_DIR),$(wildcard $(CONTIKI_NG_RELOC_PLATFORM_DIR)/*))) $(if $(TARGETDIRS),$(wildcard $(TARGETDIRS)/*)), $(warning TARGET=$(target)) $(MAKE) TARGET=$(target) boards;)
 
 savetarget:
 	@rm -f Makefile.target
