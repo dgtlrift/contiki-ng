@@ -4,7 +4,9 @@ endif
 
 
 CONTIKI_TARGET_DIRS = . dev
-CONTIKI_TARGET_SOURCEFILES += platform.c clock.c xmem.c buttons.c
+CONTIKI_TARGET_SOURCEFILES += platform.c
+CONTIKI_TARGET_SOURCEFILES += clock.c
+CONTIKI_TARGET_SOURCEFILES += xmem.c
 
 # The different options
 MAKE_CFS_POSIX = 1

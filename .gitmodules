@@ -46,3 +46,6 @@
 [submodule "os/net/security/micro-ecc"]
 	path = os/net/security/micro-ecc
 	url = https://github.com/kmackay/micro-ecc
+[submodule "tools/gmsl"]
+	path = tools/gmsl
+	url = https://github.com/jgrahamc/gmsl.git

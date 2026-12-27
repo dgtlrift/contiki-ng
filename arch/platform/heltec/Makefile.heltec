@@ -1,0 +1,40 @@
+# heltec platform makefile
+
+ifndef CONTIKI
+  $(error CONTIKI not defined! You must specify where CONTIKI resides!)
+endif
+
+CONTIKI_TARGET_DIRS += .
+CONTIKI_TARGET_DIRS += dev
+
+CONTIKI_SOURCEFILES += platform.c
+#CONTIKI_TARGET_SOURCEFILES += platform.c
+#CONTIKI_TARGET_SOURCEFILES += clock.c
+#CONTIKI_TARGET_SOURCEFILES += xmem.c
+#CONTIKI_SOURCEFILES += <platform sourcefiles here>
+
+### Board and BSP selection
+BOARDS += v3
+BOARDS += wsl-v3
+BOARDS += wt-v1.1
+BOARDS += wp
+BOARDS += ht62
+BOARDS += vm-t190
+BOARDS += vm-e213
+BOARDS += vm-e290
+
+BOARD ?= $(firstword $(BOARDS))
+
+CLEAN += *.heltec
+
+### Define the CPU directory
+CONTIKI_CPU=$(CONTIKI_NG_RELOC_CPU_DIR)/esp32
+include $(CONTIKI_CPU)/Makefile.esp32
+
+#MODULES += arch/dev/st1218
+
+#### Include the board dir if one exists
+-include $(PLATFORM_ROOT_DIR)/$(BOARD)/Makefile.$(BOARD)
+
+
+

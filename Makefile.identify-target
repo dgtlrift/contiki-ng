@@ -18,8 +18,13 @@ endif
 ifeq ($(TARGET),)
   -include Makefile.target
   ifeq ($(TARGET),)
-    ${info TARGET not defined, using target 'native'}
-    TARGET=native
+    ifeq ($(filter targets_boards targets new-cpu, $(MAKECMDGOALS)),)
+        # targets_boards is not a target; include diag detail.
+        ${info TARGET not defined, using target 'native'}
+        TARGET=native
+    else
+  	# Elide diag info on TARGET
+    endif
   else
     ${info using saved target '$(TARGET)'}
   endif

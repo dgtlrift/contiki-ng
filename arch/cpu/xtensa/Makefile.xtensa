@@ -1,1 +1,109 @@
-# initial support for ESP32
+### Verbosity control. Use  make V=1 to get verbose builds.
+### Extends what we already have in the top-level Makefile
+ifeq ($(V),1)
+  TRACE_SREC_CAT =
+else
+  TRACE_SREC_CAT = @echo "  SREC_CAT " $< "-->" $@
+endif
+
+GCC_TARGET_PREFIX = xtensa-lx106-elf
+
+CC       = $(GCC_TARGET_PREFIX)-gcc
+CPP      = $(GCC_TARGET_PREFIX)-cpp
+CXX      = $(GCC_TARGET_PREFIX)-g++
+LD       = $(GCC_TARGET_PREFIX)-gcc
+AR       = $(GCC_TARGET_PREFIX)-ar
+AS       = $(GCC_TARGET_PREFIX)-gcc
+OBJCOPY  = $(GCC_TARGET_PREFIX)-objcopy
+OBJDUMP  = $(GCC_TARGET_PREFIX)-objdump
+NM       = $(GCC_TARGET_PREFIX)-nm
+SIZE     = $(GCC_TARGET_PREFIX)-size
+SREC_CAT = srec_cat
+
+CFLAGS += -Wall
+CFLAGS += -std=c11
+CFLAGS += -ffunction-sections -fdata-sections -fno-strict-aliasing
+CFLAGS += -fshort-enums -fomit-frame-pointer
+ifeq ($(TRUSTZONE_SECURE_BUILD),1)
+  CFLAGS += -mcmse
+  ifeq ($(CLANG),0)
+    CFLAGS += --specs=nosys.specs
+  endif
+endif
+ifeq ($(WERROR),1)
+  CFLAGS += -Werror
+endif
+
+ifeq ($(CLANG),1)
+  CFLAGS_CLANG += --target=arm-none-none-eabi
+  CFLAGS_CLANG += --sysroot=$(SYSROOT)
+  LDFLAGS_CLANG += --target=arm-none-none-eabi
+  LDFLAGS_CLANG += --sysroot=$(SYSROOT)
+  LDFLAGS_CLANG += -fuse-ld=$(SYSROOT)/bin/ld
+
+  LIBGCC := $(shell $(CC) $(CFLAGS) --print-libgcc)
+  LDFLAGS_CLANG += --rtlib=libgcc -L$(dir $(LIBGCC))
+endif
+
+### Pass CFLAGS along to assembly files in the build
+ASFLAGS += $(CFLAGS)
+### Specify '-c' option to assemble only and not link
+ASFLAGS += -c 
+
+#LDFLAGS += -mthumb -mabi=aapcs -mlittle-endian
+
+# Disallow undefined symbols in object files.
+LDFLAGS += -Wl,-zdefs
+LDFLAGS += -Wl,--warn-common
+
+OBJDUMP_FLAGS += --disassemble --source --disassembler-options=force-thumb
+
+### Caller can override the default compiler optimization levels
+ifndef OPTIMIZATIONS
+
+### Are we building with code size optimisations?
+SMALL ?= 1
+ifeq ($(SMALL),1)
+  OPTIMIZATIONS = -Os
+else
+  OPTIMIZATIONS = -O2
+endif
+
+endif
+
+CFLAGS += $(OPTIMIZATIONS)
+
+### CPU-dependent directories
+CONTIKI_XTENSA_DIRS = . 
+CONTIKI_CPU_DIRS += $(addprefix ../xtensa/, $(CONTIKI_XTENSA_DIRS))
+
+### Default to use os/lib/dbg-io unless configured to do otherwise
+MAKE_WITH_LIB_DBG_IO ?= 1
+
+ifeq ($(MAKE_WITH_LIB_DBG_IO),1)
+  MODULES += os/lib/dbg-io
+endif
+
+### CPU-dependent cleanup files
+CLEAN += *.elf *.bin *.lst *.hex *.i16hex
+
+OUT_HEX = $(BUILD_DIR_BOARD)/%.hex
+OUT_I16HEX = $(BUILD_DIR_BOARD)/%.i16hex
+OUT_BIN = $(BUILD_DIR_BOARD)/%.bin
+OUT_LST = $(BUILD_DIR_BOARD)/%.lst
+
+$(OUT_I16HEX): $(BUILD_DIR_BOARD)/%.$(TARGET)
+	$(TRACE_OBJCOPY)
+	$(Q)$(OBJCOPY) -O ihex $< $@
+
+$(OUT_HEX): $(OUT_I16HEX)
+	$(TRACE_SREC_CAT)
+	$(Q)$(SREC_CAT) $< -intel -o $@ -intel
+
+$(OUT_BIN): $(BUILD_DIR_BOARD)/%.$(TARGET)
+	$(TRACE_OBJCOPY)
+	$(Q)$(OBJCOPY) -O binary $(OBJCOPY_FLAGS) $< $@
+
+$(OUT_LST): $(BUILD_DIR_BOARD)/%.$(TARGET)
+	$(TRACE_OBJDUMP)
+	$(Q)$(OBJDUMP) $(OBJDUMP_FLAGS) $< > $@

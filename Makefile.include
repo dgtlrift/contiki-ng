@@ -21,6 +21,15 @@ MAKEFLAGS += --no-builtin-rules
 ### locations.
 include $(CONTIKI)/Makefile.dir-variables
 
+### Include GSML if exists - otherwise throw error
+-include $(CONTIKI)/tools/gmsl/gmsl
+
+ifndef __gmsl_included
+   ${info error GMSL is required for build}
+   $(info Visit https://gmsl.jgc.org/ for more details.}
+   $(error git submodule update --init --recursive --progress )
+endif 
+
 # Enable Werror by default. To disable from command line, use make WERROR=0.
 # Setting this option is also important for tests on Cooja motes to check for warnings.
 WERROR ?= 1
@@ -113,12 +122,15 @@ FORCE:
 target_makefile := $(wildcard $(CONTIKI_NG_RELOC_PLATFORM_DIR)/$(TARGET)/Makefile.$(TARGET) \
                    $(foreach TDIR, $(TARGETDIRS), $(TDIR)/$(TARGET)/Makefile.$(TARGET)))
 
-# Ensure there is exactly one target makefile found.
-ifeq ($(strip $(target_makefile)),)
-  ${error The target platform "$(TARGET)" does not exist (maybe it was misspelled?)}
-endif
-ifneq (1, ${words $(target_makefile)})
-  ${error More than one TARGET Makefile found: $(target_makefile)}
+# targets_boards is not a target; check TARGET validity
+ifeq ($(filter targets_boards targets new-cpu, $(MAKECMDGOALS)),)
+  # Ensure there is exactly one target makefile found.
+  ifeq ($(strip $(target_makefile)),)
+    ${error The target platform "$(TARGET)" does not exist (maybe it was misspelled?)}
+  endif
+  ifneq (1, ${words $(target_makefile)})
+    ${error More than one TARGET Makefile found: $(target_makefile)}
+  endif
 endif
 
 # Include the target makefile.
@@ -675,8 +687,30 @@ boards:
 ifdef BOARD
 	@echo "$(BOARDS) (current: $(BOARD))"
 else
-	@echo "Platform has no boards"
+	@echo "Platform \"$(TARGET)\" has no boards"
 endif
+
+targets_boards:
+	$(foreach target,	\
+		$(notdir	\
+			$(if $(CONTIKI_NG_RELOC_PLATFORM_DIR),$(wildcard $(CONTIKI_NG_RELOC_PLATFORM_DIR)/*))) $(if $(TARGETDIRS),$(wildcard $(TARGETDIRS)/*)),	\
+			$(MAKE) TARGET=$(target) boards;) 
+
+
+new-cpu:
+	${info mkdir $(ARCH_PATH)/cpu/$(TARGET)}
+	${info touch $(ARCH_PATH)/cpu/$(TARGET)/Makefile.$(TARGET)}
+	${info touch $(ARCH_PATH)/cpu/$(TARGET)/$(TARGET)-conf.h}
+	${info touch $(ARCH_PATH)/cpu/$(TARGET)/$(TARGET)-def.h}
+	${info touch $(ARCH_PATH)/cpu/$(TARGET)/doxygen-group.txt}
+
+new-platform:
+	${info mkdir $(ARCH_PATH)/platform/$(PLATFORM)}
+	${info touch $(ARCH_PATH)/platform/$(PLATFORM)/Makefile.$(PLATFORM)}
+	${info touch $(ARCH_PATH)/platform/$(PLATFORM)/platform.c}
+	${info touch $(ARCH_PATH)/platform/$(PLATFORM)/contiki-conf.h}
+	${info touch $(ARCH_PATH)/platform/$(PLATFORM)/$(PLATFORM)-def.h}
+	${info touch $(ARCH_PATH)/platform/$(PLATFORM)/doxygen-group.txt}
 
 savetarget:
 	@rm -f Makefile.target

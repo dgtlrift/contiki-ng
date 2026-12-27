@@ -1,0 +1,28 @@
+### CPU-dependent directories
+CONTIKI_CPU_DIRS += . 
+
+#### CPU-dependent source files
+#CONTIKI_CPU_SOURCEFILES += soc.c
+#CONTIKI_CPU_SOURCEFILES += clock.c
+#CONTIKI_CPU_SOURCEFILES += rtimer-arch.c
+#CONTIKI_CPU_SOURCEFILES += uart.c
+#CONTIKI_CPU_SOURCEFILES += watchdog.c
+
+#DEBUG_IO_SOURCEFILES += dbg-printf.c
+#DEBUG_IO_SOURCEFILES += dbg-snprintf.c
+#DEBUG_IO_SOURCEFILES += dbg-sprintf.c
+#DEBUG_IO_SOURCEFILES += strformat.c
+
+#USB_SOURCEFILES += usb-core.c
+#USB_SOURCEFILES += cdc-acm.c
+#USB_SOURCEFILES += usb-arch.c
+#USB_SOURCEFILES += usb-serial.c
+#USB_SOURCEFILES += cdc-acm-descriptors.c
+
+#### This is what will actually instruct the system to build all of the above
+CONTIKI_SOURCEFILES += $(CONTIKI_CPU_SOURCEFILES)
+CONTIKI_SOURCEFILES += $(DEBUG_IO_SOURCEFILES)
+CONTIKI_SOURCEFILES += $(USB_SOURCEFILES)
+
+include $(CONTIKI)/arch/cpu/xtensa/Makefile.xtensa
+
