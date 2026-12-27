@@ -1,0 +1,14 @@
+
+BOARD_SOURCEFILES += 
+
+CFLAGS += -DBOARD_CONF_PATH=\"heltec-v3-conf.h\"
+CFLAGS += -DBOARD_DEF_PATH=\"heltec-v3-def.h\"
+
+### Include the common esp32 makefile
+include $(PLATFORM_ROOT_DIR)/esp32/Makefile.esp32
+
+CONTIKI_TARGET_DIRS += heltec/v3
+
+#### Include the board dir if one exists
+-include $(PLATFORM_ROOT_DIR)/$(BOARD)/Makefile.$(BOARD)
+

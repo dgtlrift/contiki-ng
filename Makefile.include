@@ -17,6 +17,14 @@ MAKEFLAGS += --no-builtin-rules
 # removing object files upon build completion.
 .SECONDARY:
 
+### Degug
+ifeq ($(MAKELEVEL),0)
+	export MAKEORIG=$(MAKE)
+	MAKE=$(MAKE) $(warning $(MAKE))
+else
+	$(warning $(MAKEORIG) MAKELEVEL $(MAKELEVEL))
+endif
+
 ### Include a helper Makefile that creates variables for all Contiki-NG path
 ### locations.
 include $(CONTIKI)/Makefile.dir-variables
@@ -736,8 +744,10 @@ ifeq ($(PLATFORM_ACTION),skip)
 # Skip this target.
 $(CONTIKI_PROJECT):
 	@echo "Skipping $@: not for the '$(TARGET)/$(BOARD)' platform!"
+	$(warning "Skipping $@: not for the '$(TARGET)/$(BOARD)' platform!")
 %.$(TARGET):
 	@echo "Skipping $@: not for the '$(TARGET)/$(BOARD)' platform!"
+	$(warning "Skipping $@: not for the '$(TARGET)/$(BOARD)' platform!")
 else
 # Build this target.
 # Match-anything pattern rule to allow the project makefiles to

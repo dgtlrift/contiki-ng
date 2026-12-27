@@ -1,0 +1,125 @@
+### Verbosity control. Use  make V=1 to get verbose builds.
+### Extends what we already have in the top-level Makefile
+ifeq ($(V),1)
+  TRACE_SREC_CAT =
+else
+  TRACE_SREC_CAT = @echo "  SREC_CAT " $< "-->" $@
+endif
+
+###
+### Notice - to use this CPU architecture you'll need to install the xtensa compiler and picolibc for the ESP32
+### sudo apt install picolibc-xtensa-lx106-elf gcc-xtensa-lx106
+###
+
+PICOLIBC_XTENSA_LX106_ELF_HEADER_FILE = stdlib.h # Replace with the actual header file name
+PICOLIBC_XTENSA_LX106_ELF_CHECK_HEADER = $(shell find /usr/lib/xtensa-lx106-elf/include -name $(PICOLIBC_XTENSA_LX106_ELF_HEADER_FILE) 2>/dev/null)
+
+ifeq ($(PICOLIBC_XTENSA_LX106_ELF_CHECK_HEADER),)
+	$(error Header file $(PICOLIBC_XTENSA_LX106_ELF_HEADER_FILE) not found. You may need to install picolibc-xtensa-lx106-elf for header dependancies and linking.)
+endif
+
+TOOLPREFIX=xtensa-lx106-elf
+
+CC       = $(TOOLPREFIX)-gcc
+CPP      = $(TOOLPREFIX)-cpp
+CXX      = $(TOOLPREFIX)-g++
+LD       = $(TOOLPREFIX)-gcc
+AR       = $(TOOLPREFIX)-ar
+AS       = $(TOOLPREFIX)-gcc
+OBJCOPY  = $(TOOLPREFIX)-objcopy
+OBJDUMP  = $(TOOLPREFIX)-objdump
+NM       = $(TOOLPREFIX)-nm
+SIZE     = $(TOOLPREFIX)-size
+SREC_CAT = srec_cat
+
+#CFLAGS += -mthumb
+#CFLAGS += -mabi=aapcs
+#CFLAGS += -mlittle-endian
+CFLAGS += -Wall
+CFLAGS += -std=c11
+CFLAGS += -ffunction-sections
+CFLAGS += -fdata-sections
+CFLAGS += -fno-strict-aliasing
+CFLAGS += -fshort-enums
+CFLAGS += -fomit-frame-pointer
+ifeq ($(TRUSTZONE_SECURE_BUILD),1)
+  CFLAGS += -mcmse
+  ifeq ($(CLANG),0)
+    CFLAGS += --specs=nosys.specs
+  endif
+endif
+ifeq ($(WERROR),1)
+  CFLAGS += -Werror
+endif
+
+ifeq ($(CLANG),1)
+  CFLAGS_CLANG += --target=xtensa-none-none-eabi --sysroot=$(SYSROOT)
+  LDFLAGS_CLANG += --target=xtensa-none-none-eabi --sysroot=$(SYSROOT)
+  LDFLAGS_CLANG += -fuse-ld=$(SYSROOT)/bin/ld
+
+  LIBGCC := $(shell $(CC) $(CFLAGS) --print-libgcc)
+  LDFLAGS_CLANG += --rtlib=libgcc -L$(dir $(LIBGCC))
+endif
+
+### Pass CFLAGS along to assembly files in the build
+ASFLAGS += $(CFLAGS)
+### Specify '-c' option to assemble only and not link
+ASFLAGS += -c 
+
+LDFLAGS += -mthumb -mabi=aapcs -mlittle-endian
+
+# Disallow undefined symbols in object files.
+LDFLAGS += -Wl,-zdefs
+LDFLAGS += -Wl,--warn-common
+
+OBJDUMP_FLAGS += --disassemble --source --disassembler-options=force-thumb
+
+### Caller can override the default compiler optimization levels
+ifndef OPTIMIZATIONS
+
+### Are we building with code size optimisations?
+SMALL ?= 1
+ifeq ($(SMALL),1)
+  OPTIMIZATIONS = -Os
+else
+  OPTIMIZATIONS = -O2
+endif
+
+endif
+
+CFLAGS += $(OPTIMIZATIONS)
+
+### Use CMSIS from arch/cpu/xtensa/common
+CONTIKI_XTENSA_DIRS += . 
+CONTIKI_CPU_DIRS += $(addprefix ../xtensa/, $(CONTIKI_XTENSA_DIRS))
+
+### Default to use os/lib/dbg-io unless configured to do otherwise
+MAKE_WITH_LIB_DBG_IO ?= 1
+
+ifeq ($(MAKE_WITH_LIB_DBG_IO),1)
+  MODULES += os/lib/dbg-io
+endif
+
+### CPU-dependent cleanup files
+CLEAN += *.elf *.bin *.lst *.hex *.i16hex
+
+OUT_HEX = $(BUILD_DIR_BOARD)/%.hex
+OUT_I16HEX = $(BUILD_DIR_BOARD)/%.i16hex
+OUT_BIN = $(BUILD_DIR_BOARD)/%.bin
+OUT_LST = $(BUILD_DIR_BOARD)/%.lst
+
+$(OUT_I16HEX): $(BUILD_DIR_BOARD)/%.$(TARGET)
+	$(TRACE_OBJCOPY)
+	$(Q)$(OBJCOPY) -O ihex $< $@
+
+$(OUT_HEX): $(OUT_I16HEX)
+	$(TRACE_SREC_CAT)
+	$(Q)$(SREC_CAT) $< -intel -o $@ -intel
+
+$(OUT_BIN): $(BUILD_DIR_BOARD)/%.$(TARGET)
+	$(TRACE_OBJCOPY)
+	$(Q)$(OBJCOPY) -O binary $(OBJCOPY_FLAGS) $< $@
+
+$(OUT_LST): $(BUILD_DIR_BOARD)/%.$(TARGET)
+	$(TRACE_OBJDUMP)
+	$(Q)$(OBJDUMP) $(OBJDUMP_FLAGS) $< > $@
